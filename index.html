@@ -9,12 +9,14 @@ body {
   font-family: Arial, sans-serif;
   background: #f4f7fb;
 }
+
 h1 {
   text-align: center;
   background: #2a72d4;
   color: white;
   padding: 20px;
 }
+
 .container {
   width: 90%;
   max-width: 500px;
@@ -22,28 +24,56 @@ h1 {
   background: white;
   padding: 25px;
   border-radius: 12px;
+  box-shadow: 0 0 10px rgba(0,0,0,0.1);
 }
+
 .item {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   margin: 12px 0;
   font-size: 18px;
 }
+
 input[type="number"] {
   width: 70px;
   text-align: center;
+  padding: 5px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
 }
-#celkem, #pocet {
+
+input[type="text"],
+input[type="tel"] {
+  width: 100%;
+  padding: 12px;
+  margin-top: 5px;
+  margin-bottom: 15px;
+  border-radius: 8px;
+  border: 1px solid #ccc;
+  font-size: 16px;
+  box-sizing: border-box;
+}
+
+label {
+  font-weight: bold;
+  display: block;
+  margin-top: 10px;
+}
+
+#celkem,
+#pocet {
   text-align: center;
   font-size: 22px;
   margin-top: 15px;
   font-weight: bold;
   color: #2a72d4;
 }
+
 button {
   width: 100%;
   padding: 15px;
-  margin-top: 30px;
+  margin-top: 20px;
   font-size: 24px;
   background: #ff6b35;
   color: white;
@@ -51,6 +81,7 @@ button {
   border-radius: 10px;
   cursor: pointer;
 }
+
 button:hover {
   background: #e85a28;
 }
@@ -62,12 +93,34 @@ button:hover {
 <h1>SŠ Kostka – OBJEDNÁVKY BUFET</h1>
 
 <div class="container">
+
   <div id="items"></div>
 
   <div id="celkem">Celková cena: 0 Kč</div>
   <div id="pocet">Počet kusů: 0</div>
 
-  <button onclick="odeslatObjednavku()">ODESLAT OBJEDNÁVKU</button>
+  <!-- NOVÁ POLE -->
+
+  <label for="jmeno">VAŠE JMÉNO</label>
+  <input
+    type="text"
+    id="jmeno"
+    placeholder="Příjmení Jméno"
+    required
+  >
+
+  <label for="telefon">TELEFON</label>
+  <input
+    type="tel"
+    id="telefon"
+    placeholder="+420 000 000 000"
+    required
+  >
+
+  <button onclick="odeslatObjednavku()">
+    ODESLAT OBJEDNÁVKU
+  </button>
+
 </div>
 
 <script>
@@ -77,29 +130,37 @@ let items = [];
 // ✅ načítání CSV
 async function loadCSV() {
   try {
+
     const response = await fetch("data_bufet.csv?t=" + Date.now());
+
     if (!response.ok) {
       throw new Error("Soubor nebyl nalezen");
     }
 
     const text = await response.text();
+
     parseCSV(text);
+
     renderItems();
 
   } catch (err) {
+
     console.error(err);
+
     alert("Chyba načítání CSV.");
   }
 }
 
-// ✅ parsování CSV (přeskočení hlavičky)
+// ✅ parsování CSV
 function parseCSV(text) {
+
   items = [];
 
   const lines = text.split("\n");
 
-  // ⬇️ přeskočíme první řádek (hlavičku)
+  // přeskočení hlavičky
   for (let i = 1; i < lines.length; i++) {
+
     const line = lines[i].trim();
 
     if (!line) continue;
@@ -107,49 +168,67 @@ function parseCSV(text) {
     const [nazev, cena] = line.split(";");
 
     if (nazev && cena) {
+
       items.push({
         nazev: nazev.trim(),
         cena: parseFloat(cena.replace(",", ".")),
         mnozstvi: 0
       });
+
     }
   }
 }
 
-// ✅ vykreslení
+// ✅ vykreslení položek
 function renderItems() {
+
   const container = document.getElementById("items");
+
   container.innerHTML = "";
 
   items.forEach((item, index) => {
 
     const div = document.createElement("div");
+
     div.className = "item";
 
     div.innerHTML = `
       <span>${item.nazev} (${item.cena} Kč)</span>
-      <input type="number" min="0" value="0"
-        onchange="updateItem(${index}, this.value)">
+
+      <input
+        type="number"
+        min="0"
+        value="0"
+        onchange="updateItem(${index}, this.value)"
+      >
     `;
 
     container.appendChild(div);
+
   });
 }
 
 // ✅ změna množství
 function updateItem(index, value) {
+
   items[index].mnozstvi = parseInt(value) || 0;
+
   updateSummary();
 }
 
 // ✅ přepočet
 function updateSummary() {
+
   let celkem = 0;
+
   let pocet = 0;
 
   items.forEach(item => {
+
     celkem += item.cena * item.mnozstvi;
+
     pocet += item.mnozstvi;
+
   });
 
   document.getElementById("celkem").innerText =
@@ -159,25 +238,94 @@ function updateSummary() {
     "Počet kusů: " + pocet;
 }
 
-// ✅ odeslání
-function odeslatObjednavku() {
-  const objednavka = items
-    .filter(item => item.mnozstvi > 0)
-    .map(item => `${item.nazev}: ${item.mnozstvi} ks`);
+/* =====================================================
+   MAILTO FUNKCE
+===================================================== */
 
-  if (objednavka.length === 0) {
-    alert("Nevybral jsi žádné položky!");
+function odeslatObjednavku() {
+
+  const jmeno = document.getElementById("jmeno").value.trim();
+
+  const telefon = document.getElementById("telefon").value.trim();
+
+  // kontrola jména
+  if (jmeno === "") {
+
+    alert("Vyplňte prosím své jméno.");
+
     return;
   }
 
-  alert("Objednávka:\n\n" + objednavka.join("\n"));
+  // kontrola telefonu
+  if (telefon === "") {
+
+    alert("Vyplňte prosím telefon.");
+
+    return;
+  }
+
+  // vybrané položky
+  const objednanePolozky = items.filter(item => item.mnozstvi > 0);
+
+  // kontrola objednávky
+  if (objednanePolozky.length === 0) {
+
+    alert("Nevybral jsi žádné položky!");
+
+    return;
+  }
+
+  let textObjednavky = "";
+
+  let celkemCena = 0;
+
+  let celkemKusu = 0;
+
+  objednanePolozky.forEach(item => {
+
+    const mezisoucet = item.cena * item.mnozstvi;
+
+    celkemCena += mezisoucet;
+
+    celkemKusu += item.mnozstvi;
+
+    textObjednavky +=
+      `${item.nazev} - ${item.mnozstvi} ks - ${mezisoucet.toFixed(2)} Kč\n`;
+
+  });
+
+  // text emailu
+  const body = `
+Objednávka školního bufetu
+
+Zákazník:
+${jmeno}
+
+Telefon:
+${telefon}
+
+Objednané položky:
+${textObjednavky}
+
+Celkový počet kusů: ${celkemKusu}
+
+Celková cena: ${celkemCena.toFixed(2)} Kč
+`;
+
+  // vytvoření MAILTO odkazu
+  const mailtoLink =
+    `mailto:fusek.matyas@kostka-skola.cz` +
+    `?subject=${encodeURIComponent("Objednávka školního bufetu")}` +
+    `&body=${encodeURIComponent(body)}`;
+
+  // otevření email klienta
+  window.location.href = mailtoLink;
 }
 
-// start
+// start aplikace
 loadCSV();
 
 </script>
 
 </body>
 </html>
-``
